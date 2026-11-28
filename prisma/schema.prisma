@@ -121,6 +121,8 @@ model Workspace {
   timeZone     String   @default("UTC")
   isAgency     Boolean  @default(false)
   demoMode     Boolean  @default(true) // sample data until Google API access is approved
+  googleAlerts Boolean  @default(false) // instant alerts via Google Notifications API + Pub/Sub
+  autoSendConsentAt DateTime? // explicit consent to post AI/preset replies without per-reply approval
   createdAt    DateTime @default(now())
 
   memberships        Membership[]
@@ -242,6 +244,23 @@ model Location {
   specialHours       Json?    // [{ date: "2026-12-25", closed: true } | { date, open, close }]
   bookingUrl         String?  // Place Actions link (APPOINTMENT)
   metricsSyncedAt    DateTime?
+  // Full Business Information profile (edited from the branch page)
+  storeCode          String?
+  labels             String[]
+  primaryCategoryId  String?  // categories/gcid:dentist
+  additionalCategoryIds String[]
+  postalAddress      Json?    // { regionCode, postalCode, administrativeArea, locality, addressLines[] }
+  serviceArea        Json?    // { businessType, places: [{ placeName, placeId }] }
+  openingDate        String?  // "2015-06" or "2015-06-12"
+  additionalPhones   String[]
+  moreHours          Json?    // [{ typeId: "DELIVERY", periods: HoursPeriod[] }]
+  serviceItems       Json?    // ServiceItem[]
+  attributes         Json?    // AttributeValue[]
+  foodMenu           Json?    // FoodMenu[]
+  actionLinks        Json?    // [{ type: "APPOINTMENT", uri }]
+  canHaveFoodMenus   Boolean  @default(false)
+  voiceOfMerchant    Json?    // Verifications API VoiceOfMerchantState
+  profileSyncedAt    DateTime?
   createdAt          DateTime @default(now())
 
   workspace          Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -256,6 +275,7 @@ model Location {
   dailyMetrics       LocationDailyMetric[]
   searchKeywords     SearchKeywordMonthly[]
   trackedLinks       TrackedLink[]
+  media              LocationMedia[]
 
   @@unique([workspaceId, googleLocationName])
   @@index([workspaceId])
@@ -389,6 +409,7 @@ model GuardianEvent {
   field      String?
   oldValue   String?
   newValue   String?
+  details    Json?     // GOOGLE_UPDATE: { fields: [{ field, ours, google }] }
   resolvedAt DateTime?
   createdAt  DateTime  @default(now())
   location   Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
@@ -541,4 +562,23 @@ model LinkClick {
   link     TrackedLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
 
   @@index([linkId, at])
+}
+
+/// Photos and videos on a branch's Google profile (owner uploads and customer photos).
+model LocationMedia {
+  id           String    @id @default(cuid())
+  locationId   String
+  googleName   String    // accounts/x/locations/y/media/z
+  source       String    // OWNER | CUSTOMER
+  format       String    @default("PHOTO") // PHOTO | VIDEO
+  category     String?   // COVER, LOGO, EXTERIOR, ...
+  url          String
+  thumbnailUrl String?
+  description  String?
+  takenAt      DateTime?
+  createdAt    DateTime  @default(now())
+  location     Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, googleName])
+  @@index([locationId, source])
 }

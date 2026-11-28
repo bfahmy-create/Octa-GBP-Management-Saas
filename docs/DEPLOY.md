@@ -62,3 +62,23 @@ In project `octa-516116` (steps 1 and 2 were already done on 28 Nov 2026):
 3. **Search Console**: verify ownership of `octaplaces.com` with the same Google account (TXT record at the registrar). Google
    requires this before verifying the consent screen.
 4. Submit the Business Profile API access request using `https://octaplaces.com` as the website.
+5. Enable these APIs in the project (all free; they only work after Google approves API access): My Business Account Management,
+   My Business Business Information, My Business Place Actions, My Business Verifications, My Business Notifications,
+   Business Profile Performance and Google My Business (v4, for reviews, photos, posts and menus).
+
+## 5. Optional: instant alerts and service areas
+
+Both need billing turned on in the Google Cloud project. Usage for a normal client base stays inside Google's free tiers,
+but Google asks for a card before it allows these products.
+
+**Instant alerts** (new reviews, Google-suggested edits, customer photos, duplicate listings, verification changes arrive in seconds):
+
+1. Enable **Cloud Pub/Sub** and create a topic, for example `gbp-notifications`.
+2. On the topic, add the principal `mybusiness-api-pubsub@system.gserviceaccount.com` with the role **Pub/Sub Publisher**.
+3. Create a **push** subscription on that topic with endpoint `https://octaplaces.com/api/google/pubsub?token=<secret>`,
+   where `<secret>` is a random value (`openssl rand -hex 24`).
+4. In Vercel set `GOOGLE_PUBSUB_TOPIC=projects/octa-516116/topics/gbp-notifications` and `GOOGLE_PUBSUB_PUSH_TOKEN=<secret>`, then redeploy.
+5. Each client turns it on in **Notifications → Instant alerts from Google**. Without it, OctaPlaces still checks every 15 minutes.
+
+**Service areas** (adding cities or districts to a service-area business): enable **Places API (New)**, create an API key restricted
+to that API, and set `GOOGLE_MAPS_API_KEY` in Vercel.

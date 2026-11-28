@@ -25,7 +25,12 @@ English and Arabic (right-to-left) at launch, local currencies, and per-branch t
 | Performance per branch per day (all Google Performance API metrics), CSV export | `src/lib/services/insights.ts`, `/app/performance` |
 | Monthly Google search terms, add any as a keyword | `/app/performance`, `/app/keywords` |
 | Unlimited tracked short links and QR codes per branch and source, click reports by day, hour, city, device | `src/lib/links.ts`, `/l/[slug]`, `/app/links` |
-| Profile editing: description, phone, website, hours, holidays, open status, booking link | `src/app/actions/profile.ts`, `/app/locations/[id]` |
+| Full profile editing: name, categories, description, opening date, phones, website, status, address, service areas, regular/extra/holiday hours, book/order/reserve buttons, Google-suggested edits | `src/app/actions/profile.ts`, `/app/locations/[id]` |
+| Attributes and social profile links (live list from Google per category) | `/app/locations/[id]/attributes` |
+| Services with prices, food menus | `/app/locations/[id]/services` |
+| Photo library: upload, recategorise, delete; customer photos | `/app/locations/[id]/photos` |
+| Verification (text, call, email, postcard) and adding new branches to Google | `/app/locations/[id]/verification`, `/app/locations/new` |
+| Instant alerts from Google via Pub/Sub | `src/app/api/google/pubsub`, `/app/notifications` |
 
 Full list of what Google offers and what is built: [docs/GOOGLE_API_COVERAGE.md](docs/GOOGLE_API_COVERAGE.md).
 

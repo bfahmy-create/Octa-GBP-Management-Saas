@@ -98,14 +98,25 @@ export async function presetReply(conversationId: string): Promise<string> {
 
 // --- Auto-reply -------------------------------------------------------------------------
 
+/** Google's API policy requires the owner's prior, specific consent before replies are posted automatically. */
+export async function setAutoSendConsent(form: FormData) {
+  const ctx = await requirePermission("autoreply.manage");
+  const consent = form.get("consent") === "on";
+  await db.workspace.update({ where: { id: ctx.workspace.id }, data: { autoSendConsentAt: consent ? new Date() : null } });
+  if (!consent) await db.autoReplyRule.updateMany({ where: { workspaceId: ctx.workspace.id }, data: { requireApproval: true } });
+  await audit({ workspaceId: ctx.workspace.id, actorId: ctx.user.id, action: consent ? "autoreply.consent.given" : "autoreply.consent.withdrawn", entity: "Workspace", entityId: ctx.workspace.id });
+  revalidatePath("/app/auto-reply");
+}
+
 export async function saveRule(form: FormData) {
   const ctx = await requirePermission("autoreply.manage");
+  const consented = Boolean((await db.workspace.findUniqueOrThrow({ where: { id: ctx.workspace.id }, select: { autoSendConsentAt: true } })).autoSendConsentAt);
   const id = String(form.get("id") ?? "");
   const data = {
     mode: String(form.get("mode")) as "OFF" | "AI_WRITE" | "AI_CLASSIFY_PRESET",
     minRating: Number(form.get("minRating") ?? 1),
     maxRating: Number(form.get("maxRating") ?? 5),
-    requireApproval: form.get("requireApproval") === "on",
+    requireApproval: form.get("requireApproval") === "on" || !consented,
     delayMinutes: Math.max(0, Number(form.get("delayMinutes") ?? 0)),
     enabled: form.get("enabled") === "on",
     categories: form.getAll("categories").map(String),

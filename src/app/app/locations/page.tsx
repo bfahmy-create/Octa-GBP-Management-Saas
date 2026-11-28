@@ -39,6 +39,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
           {can(ctx.role, "google.connect") && <a href="/api/google/connect" className="btn-primary">{t("locations.connectGoogle")}</a>}
           {ctx.workspace.demoMode && canEdit && <SyncButton label={t("locations.loadDemo")} />}
           {!ctx.workspace.demoMode && canEdit && <SyncButton />}
+          {canEdit && ctx.scope.allLocations && <Link href="/app/locations/new" className="btn-secondary">+ {t("newLocation.button")}</Link>}
         </div>
         {connections.length > 0 && (
           <div>

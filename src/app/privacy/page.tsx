@@ -38,7 +38,8 @@ export default function PrivacyPage() {
       <ul>
         <li>showing your locations, reviews and profile details in your dashboard;</li>
         <li>showing performance reports and search terms for your locations, and exporting them when you ask;</li>
-        <li>saving the profile changes you make (such as hours, holidays, description or booking link) to Google;</li>
+        <li>saving the profile changes you make (such as name, categories, address, service areas, hours, attributes, services, menus, photos and booking links) to Google;</li>
+        <li>helping you verify new or unverified branches with Google, and showing Google&apos;s verification status;</li>
         <li>publishing the replies, posts and photos you or your team create or approve, to the locations you choose;</li>
         <li>sending replies automatically when you switch on an auto-reply rule;</li>
         <li>calculating your profile score and alerting you to changes on your profiles;</li>

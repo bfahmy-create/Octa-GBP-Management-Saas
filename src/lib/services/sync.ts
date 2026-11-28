@@ -2,46 +2,42 @@
 // auto-reply rules, raises Profile Guardian alerts and notifications. Run on connect and
 // on a schedule by the worker (every 15-60 min depending on plan).
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { gbpClientFor, type GbpLocation } from "@/lib/google/client";
+import { gbpClientFor, type GbpClient, type GbpLocation } from "@/lib/google/client";
 import { getAi } from "@/lib/ai/provider";
 import { decide } from "@/lib/ai/autoreply";
 import { audit } from "@/lib/audit";
 import { notify } from "./notify";
 import { syncInsights } from "./insights";
+import { profileApiFor } from "@/lib/google/profile-api";
+import { syncProfileExtras } from "./profile-sync";
 
 export async function syncWorkspace(workspaceId: string) {
   const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, include: { googleConnections: true } });
   const sources = ws.demoMode
-    ? [{ connectionId: null as string | null, client: gbpClientFor({ demoMode: true }) }]
+    ? [{ connectionId: null as string | null, client: gbpClientFor({ demoMode: true }), api: profileApiFor({ demoMode: true }) }]
     : ws.googleConnections
         .filter((c) => c.status === "active")
-        .map((c) => ({ connectionId: c.id as string | null, client: gbpClientFor({ demoMode: false, encryptedRefreshToken: c.encryptedRefreshToken }) }));
+        .map((c) => ({
+          connectionId: c.id as string | null,
+          client: gbpClientFor({ demoMode: false, encryptedRefreshToken: c.encryptedRefreshToken }),
+          api: profileApiFor({ demoMode: false, encryptedRefreshToken: c.encryptedRefreshToken }),
+        }));
 
   let newReviews = 0;
-  for (const { connectionId, client } of sources) {
+  for (const { connectionId, client, api } of sources) {
     for (const account of await client.listAccounts()) {
       for (const gl of await client.listLocations(account.name)) {
-        const location = await upsertLocation(workspaceId, connectionId, account.name, gl);
+        const location = await upsertLocation(workspaceId, connectionId, account.name, gl, ws.demoMode);
         if (!location.managed) continue;
-        const reviews = await client.listReviews(account.name, gl.name);
-        for (const r of reviews) {
-          const exists = await db.conversation.findUnique({
-            where: { workspaceId_channel_externalId: { workspaceId, channel: "GOOGLE_REVIEW", externalId: r.name } },
-          });
-          if (exists) continue;
-          const conv = await db.conversation.create({
-            data: {
-              workspaceId, locationId: location.id, channel: "GOOGLE_REVIEW", externalId: r.name,
-              authorName: r.reviewer, rating: r.starRating, body: r.comment, receivedAt: new Date(r.createTime),
-              ...(r.reply ? { replyBody: r.reply, replyStatus: "SENT", repliedAt: new Date(r.createTime) } : {}),
-            },
-          });
-          newReviews++;
-          if (!r.reply) await processIncoming(conv.id);
-        }
+        newReviews += await syncLocationReviews(location, client);
         await refreshLocationStats(location.id);
+        try {
+          await syncProfileExtras(location.id, api, { demo: ws.demoMode, hasGoogleUpdates: gl.hasGoogleUpdates });
+        } catch (err) {
+          console.error(`[sync] profile details failed for ${gl.name}`, err);
+        }
         try {
           await syncInsights(location.id, client, gl.name);
         } catch (err) {
@@ -56,7 +52,31 @@ export async function syncWorkspace(workspaceId: string) {
   return { newReviews };
 }
 
-async function upsertLocation(workspaceId: string, connectionId: string | null, account: string, gl: GbpLocation) {
+/** Imports new reviews for one branch and runs classification/auto-reply on them. Returns how many were new. */
+export async function syncLocationReviews(location: { id: string; workspaceId: string; googleAccountName: string | null; googleLocationName: string | null }, client: GbpClient) {
+  if (!location.googleAccountName || !location.googleLocationName) return 0;
+  const workspaceId = location.workspaceId;
+  let newReviews = 0;
+  const reviews = await client.listReviews(location.googleAccountName, location.googleLocationName);
+  for (const r of reviews) {
+    const exists = await db.conversation.findUnique({
+      where: { workspaceId_channel_externalId: { workspaceId, channel: "GOOGLE_REVIEW", externalId: r.name } },
+    });
+    if (exists) continue;
+    const conv = await db.conversation.create({
+      data: {
+        workspaceId, locationId: location.id, channel: "GOOGLE_REVIEW", externalId: r.name,
+        authorName: r.reviewer, rating: r.starRating, body: r.comment, receivedAt: new Date(r.createTime),
+        ...(r.reply ? { replyBody: r.reply, replyStatus: "SENT", repliedAt: new Date(r.createTime) } : {}),
+      },
+    });
+    newReviews++;
+    if (!r.reply) await processIncoming(conv.id);
+  }
+  return newReviews;
+}
+
+async function upsertLocation(workspaceId: string, connectionId: string | null, account: string, gl: GbpLocation, demo = false) {
   const existing = await db.location.findUnique({ where: { workspaceId_googleLocationName: { workspaceId, googleLocationName: gl.name } } });
   const data = {
     title: gl.title, primaryCategory: gl.primaryCategory, additionalCategories: gl.additionalCategories,
@@ -65,6 +85,7 @@ async function upsertLocation(workspaceId: string, connectionId: string | null, 
     placeId: gl.placeId, mapsUri: gl.mapsUri, newReviewUri: gl.newReviewUri, openStatus: gl.openStatus,
     regularHours: (gl.regularHours ?? []) as unknown as Prisma.InputJsonValue,
     specialHours: (gl.specialHours ?? []) as unknown as Prisma.InputJsonValue,
+    ...detailsData(gl),
   };
   if (!existing) {
     const created = await db.location.create({
@@ -80,6 +101,8 @@ async function upsertLocation(workspaceId: string, connectionId: string | null, 
     }
     return created;
   }
+  // Demo data never changes, so keep what the user edited instead of resetting it on every sync.
+  if (demo) return existing;
   // Profile Guardian: detect changes made outside OctaPlaces and Google-suggested edits.
   const watched: (keyof typeof data)[] = ["title", "phone", "websiteUrl", "address", "primaryCategory"];
   for (const f of watched) {
@@ -102,6 +125,25 @@ async function upsertLocation(workspaceId: string, connectionId: string | null, 
     }
   }
   return db.location.update({ where: { id: existing.id }, data });
+}
+
+function detailsData(gl: GbpLocation) {
+  const d = gl.details;
+  if (!d) return {};
+  return {
+    storeCode: d.storeCode ?? null,
+    labels: d.labels,
+    primaryCategoryId: d.primaryCategory?.id ?? null,
+    additionalCategoryIds: d.additionalCategories.map((c) => c.id),
+    postalAddress: d.address ? (d.address as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+    serviceArea: d.serviceArea ? (d.serviceArea as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+    openingDate: d.openingDate ?? null,
+    additionalPhones: d.additionalPhones,
+    moreHours: d.moreHours as unknown as Prisma.InputJsonValue,
+    serviceItems: d.serviceItems as unknown as Prisma.InputJsonValue,
+    servicesCount: d.serviceItems.length,
+    canHaveFoodMenus: d.canHaveFoodMenus,
+  };
 }
 
 /** Classify a new review/message and apply auto-reply rules. */
@@ -132,7 +174,8 @@ export async function processIncoming(conversationId: string) {
   if (d.action === "none") return;
 
   const body = d.action === "preset" ? d.body : await ai.draftReply(review, { tone: "warm", keywords: keywords.map((k) => k.term), language: c.language });
-  if (d.send) {
+  // Posting without a human needs the owner's explicit consent (Google API policy); otherwise keep it as a draft.
+  if (d.send && conv.workspace.autoSendConsentAt) {
     await sendReply(conv.id, body, { actorType: "ai" });
   } else {
     await db.conversation.update({ where: { id: conv.id }, data: { replyBody: body, replyStatus: "DRAFT", aiGenerated: true } });
