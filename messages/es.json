@@ -8,6 +8,6 @@
     "ctaPricing": "Ver precios",
     "noCard": "Sin tarjeta. Cancela cuando quieras."
   },
-  "auth": { "loginTitle": "Inicia sesión en Octa", "signupTitle": "Empieza tu prueba gratuita de 14 días", "name": "Tu nombre", "email": "Correo de trabajo", "password": "Contraseña", "company": "Nombre del negocio o agencia", "login": "Entrar", "signup": "Crear cuenta" },
+  "auth": { "loginTitle": "Inicia sesión en OctaPlaces", "signupTitle": "Empieza tu prueba gratuita de 14 días", "name": "Tu nombre", "email": "Correo de trabajo", "password": "Contraseña", "company": "Nombre del negocio o agencia", "login": "Entrar", "signup": "Crear cuenta" },
   "nav": { "dashboard": "Panel", "locations": "Ubicaciones", "inbox": "Bandeja", "autoReply": "Respuesta automática", "posts": "Fotos y publicaciones", "keywords": "Palabras clave", "score": "Puntuación del perfil", "team": "Equipo y roles", "notifications": "Notificaciones", "billing": "Plan y facturación", "audit": "Registro de actividad" }
 }

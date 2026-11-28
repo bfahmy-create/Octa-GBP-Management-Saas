@@ -1,4 +1,4 @@
-// Google OAuth 2.0 for "Connect your Google account". Requests offline access so Octa
+// Google OAuth 2.0 for "Connect your Google account". Requests offline access so OctaPlaces
 // can sync reviews and publish on the client's behalf without them being signed in.
 
 export const GBP_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/business.manage"];
