@@ -1,0 +1,13 @@
+{
+  "common": { "save": "Enregistrer", "cancel": "Annuler", "send": "Envoyer", "locations": "Établissements", "logout": "Se déconnecter", "selectAll": "Tout sélectionner", "language": "Langue", "currency": "Devise", "timeZone": "Fuseau horaire" },
+  "landing": {
+    "tagline": "Le centre de commande de vos fiches Google Business Profile",
+    "headline": "Protégez, développez et prouvez les résultats de chaque fiche Google",
+    "sub": "Avis, réponses automatiques par IA, photos et posts en masse, mots-clés, score de fiche et alertes pour chaque établissement, dans un seul tableau de bord.",
+    "ctaTrial": "Essai gratuit de 14 jours",
+    "ctaPricing": "Voir les tarifs",
+    "noCard": "Sans carte bancaire. Résiliable à tout moment."
+  },
+  "auth": { "loginTitle": "Connexion à Octa", "signupTitle": "Commencez votre essai gratuit de 14 jours", "name": "Votre nom", "email": "E-mail professionnel", "password": "Mot de passe", "company": "Nom de l'entreprise ou de l'agence", "login": "Se connecter", "signup": "Créer un compte" },
+  "nav": { "dashboard": "Tableau de bord", "locations": "Établissements", "inbox": "Boîte de réception", "autoReply": "Réponse auto", "posts": "Photos et posts", "keywords": "Mots-clés", "score": "Score de fiche", "team": "Équipe et rôles", "notifications": "Notifications", "billing": "Abonnement", "audit": "Journal d'activité" }
+}

@@ -1,0 +1,13 @@
+{
+  "common": { "save": "Guardar", "cancel": "Cancelar", "send": "Enviar", "locations": "Ubicaciones", "logout": "Cerrar sesión", "selectAll": "Seleccionar todo", "language": "Idioma", "currency": "Moneda", "timeZone": "Zona horaria" },
+  "landing": {
+    "tagline": "El centro de mando de tus perfiles de Google Business",
+    "headline": "Protege, haz crecer y demuestra resultados en cada perfil de Google",
+    "sub": "Reseñas, respuestas automáticas con IA, fotos y publicaciones masivas, palabras clave, puntuación del perfil y alertas para cada sucursal en un solo panel.",
+    "ctaTrial": "Prueba gratis 14 días",
+    "ctaPricing": "Ver precios",
+    "noCard": "Sin tarjeta. Cancela cuando quieras."
+  },
+  "auth": { "loginTitle": "Inicia sesión en Octa", "signupTitle": "Empieza tu prueba gratuita de 14 días", "name": "Tu nombre", "email": "Correo de trabajo", "password": "Contraseña", "company": "Nombre del negocio o agencia", "login": "Entrar", "signup": "Crear cuenta" },
+  "nav": { "dashboard": "Panel", "locations": "Ubicaciones", "inbox": "Bandeja", "autoReply": "Respuesta automática", "posts": "Fotos y publicaciones", "keywords": "Palabras clave", "score": "Puntuación del perfil", "team": "Equipo y roles", "notifications": "Notificaciones", "billing": "Plan y facturación", "audit": "Registro de actividad" }
+}
