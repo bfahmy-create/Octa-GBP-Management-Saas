@@ -2,12 +2,14 @@
 // auto-reply rules, raises Profile Guardian alerts and notifications. Run on connect and
 // on a schedule by the worker (every 15-60 min depending on plan).
 
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { gbpClientFor, type GbpLocation } from "@/lib/google/client";
 import { getAi } from "@/lib/ai/provider";
 import { decide } from "@/lib/ai/autoreply";
 import { audit } from "@/lib/audit";
 import { notify } from "./notify";
+import { syncInsights } from "./insights";
 
 export async function syncWorkspace(workspaceId: string) {
   const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, include: { googleConnections: true } });
@@ -40,6 +42,11 @@ export async function syncWorkspace(workspaceId: string) {
           if (!r.reply) await processIncoming(conv.id);
         }
         await refreshLocationStats(location.id);
+        try {
+          await syncInsights(location.id, client, gl.name);
+        } catch (err) {
+          console.error(`[sync] performance data failed for ${gl.name}`, err);
+        }
       }
     }
   }
@@ -55,6 +62,9 @@ async function upsertLocation(workspaceId: string, connectionId: string | null, 
     title: gl.title, primaryCategory: gl.primaryCategory, additionalCategories: gl.additionalCategories,
     address: gl.address, city: gl.city, country: gl.country, phone: gl.phone, websiteUrl: gl.websiteUrl,
     description: gl.description, hasHours: gl.hasHours, hasSpecialHours: gl.hasSpecialHours, verified: gl.verified,
+    placeId: gl.placeId, mapsUri: gl.mapsUri, newReviewUri: gl.newReviewUri, openStatus: gl.openStatus,
+    regularHours: (gl.regularHours ?? []) as unknown as Prisma.InputJsonValue,
+    specialHours: (gl.specialHours ?? []) as unknown as Prisma.InputJsonValue,
   };
   if (!existing) {
     const created = await db.location.create({

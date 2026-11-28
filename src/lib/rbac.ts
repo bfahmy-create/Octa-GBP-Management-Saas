@@ -12,19 +12,20 @@ export type Permission =
   | "autoreply.manage"
   | "posts.publish"
   | "keywords.manage"
+  | "links.manage"
   | "reports.view"
   | "audit.view";
 
 const MATRIX: Record<Role, Permission[]> = {
   OWNER: [
     "billing.manage", "workspace.manage", "team.manage", "google.connect", "locations.edit",
-    "reviews.reply", "autoreply.manage", "posts.publish", "keywords.manage", "reports.view", "audit.view",
+    "reviews.reply", "autoreply.manage", "posts.publish", "keywords.manage", "links.manage", "reports.view", "audit.view",
   ],
   ADMIN: [
     "workspace.manage", "team.manage", "google.connect", "locations.edit", "reviews.reply",
-    "autoreply.manage", "posts.publish", "keywords.manage", "reports.view", "audit.view",
+    "autoreply.manage", "posts.publish", "keywords.manage", "links.manage", "reports.view", "audit.view",
   ],
-  MANAGER: ["locations.edit", "reviews.reply", "posts.publish", "keywords.manage", "reports.view"],
+  MANAGER: ["locations.edit", "reviews.reply", "posts.publish", "keywords.manage", "links.manage", "reports.view"],
   RESPONDER: ["reviews.reply", "reports.view"],
   VIEWER: ["reports.view"],
 };

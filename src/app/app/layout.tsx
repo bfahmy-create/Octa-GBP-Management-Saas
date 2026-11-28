@@ -11,10 +11,12 @@ import { isPlatformAdmin } from "@/lib/auth/admin";
 const NAV: { href: string; key: string; perm?: Permission }[] = [
   { href: "/app", key: "dashboard" },
   { href: "/app/locations", key: "locations" },
+  { href: "/app/performance", key: "performance", perm: "reports.view" },
   { href: "/app/inbox", key: "inbox", perm: "reviews.reply" },
   { href: "/app/auto-reply", key: "autoReply", perm: "autoreply.manage" },
   { href: "/app/posts", key: "posts", perm: "posts.publish" },
   { href: "/app/keywords", key: "keywords", perm: "keywords.manage" },
+  { href: "/app/links", key: "links", perm: "reports.view" },
   { href: "/app/score", key: "score" },
   { href: "/app/team", key: "team", perm: "team.manage" },
   { href: "/app/notifications", key: "notifications" },

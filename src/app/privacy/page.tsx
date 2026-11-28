@@ -21,6 +21,7 @@ export default function PrivacyPage() {
         <li><strong>Google Business Profile data</strong> that you authorise us to access (see section 2).</li>
         <li><strong>Content you create</strong> in OctaPlaces, such as posts, photos or image links, reply templates, auto-reply rules and keywords.</li>
         <li><strong>Billing information:</strong> your plan, number of locations and billing contact. Card details are handled by our payment provider and are not stored by us.</li>
+        <li><strong>Tracked-link clicks:</strong> when someone opens a short link or QR code you created in OctaPlaces, we record the time, the approximate city, region and country (from network headers, not GPS), the device type, operating system, browser and referring website. We do not store the visitor&apos;s IP address and we do not identify the person who clicked.</li>
         <li><strong>Technical information:</strong> log data such as IP address, browser type and pages visited, and an audit log of actions taken in your workspace.</li>
       </ul>
 
@@ -28,12 +29,16 @@ export default function PrivacyPage() {
       <p>
         When you click &quot;Connect Google account&quot;, you sign in with Google and grant OctaPlaces the
         <code> https://www.googleapis.com/auth/business.manage</code> permission. With it we access, for the Business Profiles you own or manage:
-        account and location details (name, address, phone, website, categories, hours, description, verification status), customer reviews
-        and your replies, photos and media, and local posts.
+        account and location details (name, address, phone, website, categories, regular and holiday hours, description, booking link,
+        verification status), customer reviews and your replies, photos and media, and local posts. Through the Business Profile Performance
+        API we also read daily totals for each location (for example views on Search and Maps, calls, direction requests, website clicks,
+        bookings) and the monthly search terms people used to find it. These are counts supplied by Google, not information about individual people.
       </p>
       <p>We use this data only to provide the features you use in OctaPlaces:</p>
       <ul>
         <li>showing your locations, reviews and profile details in your dashboard;</li>
+        <li>showing performance reports and search terms for your locations, and exporting them when you ask;</li>
+        <li>saving the profile changes you make (such as hours, holidays, description or booking link) to Google;</li>
         <li>publishing the replies, posts and photos you or your team create or approve, to the locations you choose;</li>
         <li>sending replies automatically when you switch on an auto-reply rule;</li>
         <li>calculating your profile score and alerting you to changes on your profiles;</li>

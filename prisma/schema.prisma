@@ -82,6 +82,7 @@ enum Channel {
 enum KeywordSource {
   AI
   MANUAL
+  GOOGLE_SEARCH
 }
 
 enum NotificationChannel {
@@ -131,6 +132,7 @@ model Workspace {
   replyTemplates     ReplyTemplate[]
   autoReplyRules     AutoReplyRule[]
   posts              Post[]
+  trackedLinks       TrackedLink[]
   mediaAssets        MediaAsset[]
   notifications      Notification[]
   auditLogs          AuditLog[]
@@ -231,6 +233,15 @@ model Location {
   replyRate          Float?   // 0..1
   medianReplyHours   Float?
   keywordMode        KeywordSource @default(AI)
+  // From Google metadata / Business Information
+  placeId            String?
+  mapsUri            String?
+  newReviewUri       String?  // "write a review" link
+  openStatus         String?  // OPEN | CLOSED_TEMPORARILY | CLOSED_PERMANENTLY
+  regularHours       Json?    // [{ day: "MONDAY", open: "09:00", close: "17:00" }]
+  specialHours       Json?    // [{ date: "2026-12-25", closed: true } | { date, open, close }]
+  bookingUrl         String?  // Place Actions link (APPOINTMENT)
+  metricsSyncedAt    DateTime?
   createdAt          DateTime @default(now())
 
   workspace          Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -242,6 +253,9 @@ model Location {
   keywords           Keyword[]
   scoreSnapshots     ScoreSnapshot[]
   guardianEvents     GuardianEvent[]
+  dailyMetrics       LocationDailyMetric[]
+  searchKeywords     SearchKeywordMonthly[]
+  trackedLinks       TrackedLink[]
 
   @@unique([workspaceId, googleLocationName])
   @@index([workspaceId])
@@ -338,6 +352,7 @@ model PostTarget {
   publishAt   DateTime?    // UTC instant computed from location time zone
   externalId  String?
   error       String?
+  ctaUrl      String?      // per-branch button link (tracked short link), overrides Post.ctaUrl
   post        Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
   location    Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
 
@@ -458,4 +473,72 @@ model PlatformAuditLog {
   createdAt   DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// Google Business Profile Performance API, one row per location, day and metric.
+model LocationDailyMetric {
+  id         String   @id @default(cuid())
+  locationId String
+  date       DateTime @db.Date
+  metric     String   // e.g. BUSINESS_IMPRESSIONS_MOBILE_MAPS, CALL_CLICKS
+  value      Int
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, date, metric])
+  @@index([locationId, date])
+}
+
+/// Monthly search terms that showed the profile (Performance API). Low counts come back only as a threshold.
+model SearchKeywordMonthly {
+  id          String   @id @default(cuid())
+  locationId  String
+  month       String   // "2026-10"
+  keyword     String
+  impressions Int?
+  threshold   Int?     // "fewer than N" when Google hides the exact number
+  location    Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, month, keyword])
+  @@index([locationId, month])
+}
+
+/// Short tracked links (octaplaces.com/l/slug) per branch and per platform, post or source.
+model TrackedLink {
+  id              String      @id @default(cuid())
+  workspaceId     String
+  locationId      String?
+  postId          String?
+  slug            String      @unique
+  label           String
+  source          String      // google_profile, google_post, instagram, facebook, whatsapp, tiktok, x, linkedin, youtube, email, sms, qr_print, website, ads, other
+  destinationKind String      // website | review | maps | booking | custom
+  destinationUrl  String
+  campaign        String?
+  addUtm          Boolean     @default(true)
+  archivedAt      DateTime?
+  createdById     String
+  createdAt       DateTime    @default(now())
+  workspace       Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  location        Location?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  clicks          LinkClick[]
+
+  @@index([workspaceId, createdAt])
+}
+
+/// One click on a tracked link. No IP address or visitor identity is stored.
+model LinkClick {
+  id       String      @id @default(cuid())
+  linkId   String
+  at       DateTime    @default(now())
+  country  String?
+  region   String?
+  city     String?
+  device   String      // mobile | tablet | desktop
+  os       String?
+  browser  String?
+  referrer String?     // host only
+  isBot    Boolean     @default(false)
+  link     TrackedLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, at])
 }
