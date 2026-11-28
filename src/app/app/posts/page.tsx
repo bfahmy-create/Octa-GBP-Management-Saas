@@ -19,6 +19,12 @@ export default async function PostsPage() {
     db.locationGroup.findMany({ where: { workspaceId: ctx.workspace.id } }),
     db.post.findMany({ where: { workspaceId: ctx.workspace.id }, include: { targets: true }, orderBy: { createdAt: "desc" }, take: 20 }),
   ]);
+  const postClicks = await db.linkClick.groupBy({
+    by: ["linkId"], where: { isBot: false, link: { postId: { in: posts.map((p) => p.id) } } }, _count: true,
+  });
+  const linkPost = new Map((await db.trackedLink.findMany({ where: { postId: { in: posts.map((p) => p.id) } }, select: { id: true, postId: true } })).map((l) => [l.id, l.postId!]));
+  const clicksByPost = new Map<string, number>();
+  for (const c of postClicks) { const p = linkPost.get(c.linkId)!; clicksByPost.set(p, (clicksByPost.get(p) ?? 0) + c._count); }
 
   return (
     <div className="space-y-6">
@@ -46,6 +52,7 @@ export default async function PostsPage() {
               <div className="w-40"><label className="label">{t("posts.cta")}</label><select name="ctaType" className="input">{CTAS.map((c) => <option key={c} value={c}>{c || "–"}</option>)}</select></div>
               <div className="flex-1"><label className="label">{t("posts.ctaUrl")}</label><input name="ctaUrl" type="url" className="input" /></div>
             </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="trackCta" defaultChecked /> {t("posts.trackCta")}</label>
           </div>
         </div>
         <LocationPicker locations={locations} groups={groups} />
@@ -60,7 +67,7 @@ export default async function PostsPage() {
       <section className="card overflow-x-auto p-0">
         <h2 className="h2 p-4">{t("posts.history")}</h2>
         <table className="table">
-          <thead><tr><th>{t("posts.type")}</th><th>{t("posts.text")}</th><th>{t("common.locations")}</th><th>{t("posts.status")}</th><th /></tr></thead>
+          <thead><tr><th>{t("posts.type")}</th><th>{t("posts.text")}</th><th>{t("common.locations")}</th><th>{t("posts.status")}</th><th>{t("posts.clicks")}</th><th /></tr></thead>
           <tbody>
             {posts.map((p) => {
               const ok = p.targets.filter((x) => x.status === "PUBLISHED").length;
@@ -72,6 +79,7 @@ export default async function PostsPage() {
                   <td dir="auto" className="max-w-xs truncate">{p.summary ?? `${p.mediaUrls.length} 📷`}</td>
                   <td>{p.targets.length}</td>
                   <td><span className="badge bg-slate-100">{p.status}</span> <span className="muted">{t("posts.results", { ok, failed, pending })}</span></td>
+                  <td>{linkPost.size && [...linkPost.values()].includes(p.id) ? <a href={`/app/links?source=google_post`} className="text-indigo-700 hover:underline">{clicksByPost.get(p.id) ?? 0}</a> : "–"}</td>
                   <td className="muted">{p.scheduleLocal ?? formatInZone(p.createdAt, ctx.user.timeZone, locale)}</td>
                 </tr>
               );

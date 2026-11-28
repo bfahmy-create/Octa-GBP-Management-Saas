@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireCtx } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -84,7 +85,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                 <tr key={l.id}>
                   <td><ManagedToggle id={l.id} managed={l.managed} disabled={!canEdit} /></td>
                   <td>
-                    <b>{l.title}</b>
+                    <Link href={`/app/locations/${l.id}`} className="font-semibold text-indigo-700 hover:underline">{l.title}</Link>
                     <span className="muted block">{l.primaryCategory}</span>
                     {!l.verified && <span className="badge bg-red-50 text-red-700">{t("locations.unverified")}</span>}
                     {l.guardianEvents.length > 0 && <span className="badge ms-1 bg-amber-50 text-amber-800">⚠ {l.guardianEvents.length}</span>}

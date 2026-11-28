@@ -22,6 +22,12 @@ English and Arabic (right-to-left) at launch, local currencies, and per-branch t
 | Plans, graduated per-location pricing, local currencies, price calculator | `src/lib/billing/*`, `/pricing`, `/app/billing` |
 | Pluggable payments (manual provider now; Stripe/Paddle/Paymob later) | `src/lib/billing/payments.ts` |
 | Activity log of every human and AI change | `/app/audit` |
+| Performance per branch per day (all Google Performance API metrics), CSV export | `src/lib/services/insights.ts`, `/app/performance` |
+| Monthly Google search terms, add any as a keyword | `/app/performance`, `/app/keywords` |
+| Unlimited tracked short links and QR codes per branch and source, click reports by day, hour, city, device | `src/lib/links.ts`, `/l/[slug]`, `/app/links` |
+| Profile editing: description, phone, website, hours, holidays, open status, booking link | `src/app/actions/profile.ts`, `/app/locations/[id]` |
+
+Full list of what Google offers and what is built: [docs/GOOGLE_API_COVERAGE.md](docs/GOOGLE_API_COVERAGE.md).
 
 Google closed the Q&A API (3 Nov 2025) and Business Messages chat (July 2024) to all apps, so the inbox
 handles reviews now. WhatsApp, website chat and email are planned as extra inbox channels.

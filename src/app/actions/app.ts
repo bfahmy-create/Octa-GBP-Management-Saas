@@ -150,6 +150,7 @@ export async function publishAction(form: FormData) {
     photoCategory: String(form.get("photoCategory") ?? "") || undefined,
     ctaType: String(form.get("ctaType") ?? "") || undefined,
     ctaUrl: String(form.get("ctaUrl") ?? "") || undefined,
+    trackCta: form.get("trackCta") === "on",
     locationIds,
     scheduleLocal: String(form.get("scheduleLocal") ?? "") || undefined,
   });
@@ -189,6 +190,19 @@ export async function addKeyword(form: FormData) {
   if (!term || !canAccessLocation(ctx.scope, locationId)) return;
   await db.location.findFirstOrThrow({ where: { id: locationId, workspaceId: ctx.workspace.id } });
   await db.keyword.upsert({ where: { locationId_term: { locationId, term } }, create: { locationId, term, source: "MANUAL" }, update: {} });
+  revalidatePath("/app/keywords");
+}
+
+/** Adds a real Google search term (Performance API) as a target keyword. */
+export async function addSearchTermKeyword(locationId: string, term: string) {
+  const ctx = await requirePermission("keywords.manage");
+  if (!canAccessLocation(ctx.scope, locationId)) throw new Error("Forbidden");
+  const loc = await db.location.findFirstOrThrow({ where: { id: locationId, workspaceId: ctx.workspace.id } });
+  await db.keyword.upsert({
+    where: { locationId_term: { locationId, term } },
+    create: { locationId, term, source: "GOOGLE_SEARCH", language: /[\u0600-\u06FF]/.test(term) ? "ar" : loc.languageCode, priority: 50 },
+    update: {},
+  });
   revalidatePath("/app/keywords");
 }
 
