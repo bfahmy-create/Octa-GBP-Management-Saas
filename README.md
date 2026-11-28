@@ -1,6 +1,6 @@
-# Octa: Google Business Profile command center
+# OctaPlaces: Google Business Profile command center
 
-Octa is a self-serve SaaS for businesses and agencies to manage every Google Business Profile they run:
+OctaPlaces is a self-serve SaaS for businesses and agencies to manage every Google Business Profile they run:
 reviews and AI auto-replies, bulk photos and posts, keywords, a profile score with fix-it steps,
 Profile Guardian alerts, team roles, notifications, and plan-based billing. Global from day one:
 English and Arabic (right-to-left) at launch, local currencies, and per-branch time zones.

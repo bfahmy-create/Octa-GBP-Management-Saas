@@ -8,6 +8,6 @@
     "ctaPricing": "Voir les tarifs",
     "noCard": "Sans carte bancaire. Résiliable à tout moment."
   },
-  "auth": { "loginTitle": "Connexion à Octa", "signupTitle": "Commencez votre essai gratuit de 14 jours", "name": "Votre nom", "email": "E-mail professionnel", "password": "Mot de passe", "company": "Nom de l'entreprise ou de l'agence", "login": "Se connecter", "signup": "Créer un compte" },
+  "auth": { "loginTitle": "Connexion à OctaPlaces", "signupTitle": "Commencez votre essai gratuit de 14 jours", "name": "Votre nom", "email": "E-mail professionnel", "password": "Mot de passe", "company": "Nom de l'entreprise ou de l'agence", "login": "Se connecter", "signup": "Créer un compte" },
   "nav": { "dashboard": "Tableau de bord", "locations": "Établissements", "inbox": "Boîte de réception", "autoReply": "Réponse auto", "posts": "Photos et posts", "keywords": "Mots-clés", "score": "Score de fiche", "team": "Équipe et rôles", "notifications": "Notifications", "billing": "Abonnement", "audit": "Journal d'activité" }
 }

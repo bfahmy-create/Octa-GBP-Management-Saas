@@ -5,7 +5,7 @@ import { dirFor } from "@/i18n/config";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Octa: Google Business Profile command center",
+  title: "OctaPlaces: Google Business Profile command center",
   description: "Manage reviews, AI replies, posts, keywords and profile scores for every Google Business Profile you run.",
 };
 

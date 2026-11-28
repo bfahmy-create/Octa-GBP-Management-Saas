@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { PriceCalculator } from "@/components/PriceCalculator";
 
 export default async function Pricing() {
@@ -12,6 +13,7 @@ export default async function Pricing() {
         <p className="muted mb-6">{t("landing.noCard")}</p>
         <PriceCalculator />
       </main>
+      <SiteFooter />
     </>
   );
 }
