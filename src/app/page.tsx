@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 
 export default async function Landing() {
   const t = await getTranslations("landing");
@@ -28,6 +29,7 @@ export default async function Landing() {
           ))}
         </section>
       </main>
+      <SiteFooter />
     </>
   );
 }

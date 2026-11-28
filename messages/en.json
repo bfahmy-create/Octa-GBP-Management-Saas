@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Octa",
+    "appName": "OctaPlaces",
     "save": "Save",
     "saved": "Saved",
     "cancel": "Cancel",
@@ -48,7 +48,7 @@
     "f6Body": "Tick AI to get local search keywords suggested, or write your own. They feed replies, posts and description tips."
   },
   "auth": {
-    "loginTitle": "Log in to Octa",
+    "loginTitle": "Log in to OctaPlaces",
     "signupTitle": "Start your 14-day free trial",
     "name": "Your name",
     "email": "Work email",
@@ -61,7 +61,7 @@
     "login": "Log in",
     "signup": "Create account",
     "haveAccount": "Already have an account?",
-    "noAccount": "New to Octa?",
+    "noAccount": "New to OctaPlaces?",
     "invalid": "Email or password is incorrect.",
     "emailTaken": "An account with this email already exists.",
     "terms": "By signing up you agree to the Terms and Privacy Policy."
@@ -98,7 +98,7 @@
   "locations": {
     "title": "Locations",
     "connectGoogle": "Connect Google account",
-    "connectHelp": "Sign in with the Google account that owns or manages your Business Profiles. Octa imports every location you can manage; you choose which ones to manage here.",
+    "connectHelp": "Sign in with the Google account that owns or manages your Business Profiles. OctaPlaces imports every location you can manage; you choose which ones to manage here.",
     "notConfigured": "Google sign-in isn't configured on this server yet (missing OAuth client). Demo data is shown until then.",
     "loadDemo": "Load demo locations",
     "connected": "Connected Google accounts",
@@ -308,8 +308,8 @@
     "plan_GROWTH": "Growth",
     "plan_AGENCY": "Agency",
     "planDesc_SOLO": "One location, the essentials.",
-    "planDesc_GROWTH": "Growing multi-location businesses.",
-    "planDesc_AGENCY": "Agencies and large brands, volume pricing.",
+    "planDesc_GROWTH": "Multi-location businesses and brands, any size.",
+    "planDesc_AGENCY": "Agencies managing client profiles, volume pricing.",
     "feature": {
       "inbox": "Unified review inbox",
       "manual_reply": "Reply from the dashboard",
@@ -326,7 +326,10 @@
       "priority_support": "Priority support"
     },
     "activated": "Your {plan} plan is active.",
-    "minLocations": "Minimum {count} locations"
+    "minLocations": "Minimum {count} locations",
+    "audienceBusiness": "For businesses",
+    "audienceAgency": "For agencies",
+    "agencyOnly": "Agency accounts only"
   },
   "audit": {
     "title": "Activity log",
@@ -337,9 +340,17 @@
     "system": "System"
   },
   "invite": {
-    "title": "Join {workspace} on Octa",
+    "title": "Join {workspace} on OctaPlaces",
     "accept": "Accept invitation",
     "invalid": "This invitation is invalid or has expired.",
     "haveAccount": "Signed in as {email}."
+  },
+  "legal": {
+    "privacy": "Privacy policy",
+    "terms": "Terms of service",
+    "contact": "Contact",
+    "rights": "All rights reserved.",
+    "updated": "Last updated: {date}",
+    "englishOnly": "This document is published in English. If a translation differs, the English version applies."
   }
 }

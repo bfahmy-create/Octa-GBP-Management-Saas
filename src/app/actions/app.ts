@@ -14,7 +14,8 @@ import { getAi } from "@/lib/ai/provider";
 import { pickTemplate } from "@/lib/ai/autoreply";
 import { fillTemplate } from "@/lib/ai/categories";
 import { getPaymentProvider } from "@/lib/billing/payments";
-import { PLANS, type Interval, type PlanCode } from "@/lib/billing/plans";
+import { availablePlans, type Interval, type PlanCode } from "@/lib/billing/plans";
+import { getCatalog } from "@/lib/billing/catalog";
 
 // --- Locations & sync -----------------------------------------------------------------
 
@@ -268,8 +269,11 @@ export async function markAllRead() {
 
 export async function checkoutAction(plan: PlanCode, interval: Interval, locations: number, currency: string) {
   const ctx = await requirePermission("billing.manage");
+  const catalog = await getCatalog();
+  if (!availablePlans(ctx.workspace.isAgency, catalog).includes(plan)) throw new Error("PLAN_NOT_AVAILABLE");
   const managed = await db.location.count({ where: { workspaceId: ctx.workspace.id, managed: true } });
-  const qty = Math.max(locations, managed, PLANS[plan].minLocations);
+  const qty = Math.max(locations, managed, catalog.plans[plan].minLocations);
+  if (catalog.plans[plan].maxLocations !== null && qty > catalog.plans[plan].maxLocations!) throw new Error("OVER_PLAN_LIMIT");
   const base = process.env.APP_URL ?? "http://localhost:3000";
   const result = await getPaymentProvider().createCheckout({
     workspaceId: ctx.workspace.id,

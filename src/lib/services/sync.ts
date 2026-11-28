@@ -70,7 +70,7 @@ async function upsertLocation(workspaceId: string, connectionId: string | null, 
     }
     return created;
   }
-  // Profile Guardian: detect changes made outside Octa and Google-suggested edits.
+  // Profile Guardian: detect changes made outside OctaPlaces and Google-suggested edits.
   const watched: (keyof typeof data)[] = ["title", "phone", "websiteUrl", "address", "primaryCategory"];
   for (const f of watched) {
     const before = existing[f] as string | null;
