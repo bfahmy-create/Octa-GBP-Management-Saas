@@ -105,6 +105,8 @@ model User {
   passwordHash String
   locale       String       @default("en")
   timeZone     String       @default("UTC")
+  /// OctaPlaces staff: can open /admin (pricing, all client workspaces).
+  isPlatformAdmin Boolean   @default(false)
   createdAt    DateTime     @default(now())
   memberships  Membership[]
 }
@@ -435,4 +437,25 @@ model Subscription {
   providerCustomerId String?
   providerSubscriptionId String?
   workspace        Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+/// Platform-wide settings edited from /admin, e.g. key "pricing" = PricingCatalog JSON.
+model PlatformSetting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+/// Actions taken by OctaPlaces staff in /admin.
+model PlatformAuditLog {
+  id          String   @id @default(cuid())
+  actorId     String
+  action      String
+  workspaceId String?
+  before      Json?
+  after       Json?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
 }

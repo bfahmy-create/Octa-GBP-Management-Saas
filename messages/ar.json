@@ -308,8 +308,8 @@
     "plan_GROWTH": "نمو",
     "plan_AGENCY": "وكالات",
     "planDesc_SOLO": "فرع واحد، الأساسيات.",
-    "planDesc_GROWTH": "للأنشطة متعددة الفروع.",
-    "planDesc_AGENCY": "للوكالات والعلامات الكبيرة بأسعار الكميات.",
+    "planDesc_GROWTH": "للأنشطة والعلامات متعددة الفروع بأي حجم.",
+    "planDesc_AGENCY": "للوكالات التي تدير ملفات عملائها، بأسعار الكميات.",
     "feature": {
       "inbox": "صندوق تقييمات موحّد",
       "manual_reply": "الرد من لوحة التحكم",
@@ -326,7 +326,10 @@
       "priority_support": "دعم ذو أولوية"
     },
     "activated": "باقة {plan} مفعّلة الآن.",
-    "minLocations": "الحد الأدنى {count} فروع"
+    "minLocations": "الحد الأدنى {count} فروع",
+    "audienceBusiness": "للأنشطة التجارية",
+    "audienceAgency": "للوكالات",
+    "agencyOnly": "لحسابات الوكالات فقط"
   },
   "audit": {
     "title": "سجل النشاط",

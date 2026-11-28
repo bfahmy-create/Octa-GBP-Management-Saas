@@ -2,6 +2,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { requirePermission } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { quote } from "@/lib/billing/plans";
+import { getCatalog } from "@/lib/billing/catalog";
 import { formatMoney, toLocalMinor } from "@/lib/billing/currency";
 import { BillingCalculator } from "./BillingCalculator";
 
@@ -10,11 +11,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const t = await getTranslations("billing");
   const locale = await getLocale();
   const { activated } = await searchParams;
-  const [sub, managed] = await Promise.all([
+  const [sub, managed, catalog] = await Promise.all([
     db.subscription.findUniqueOrThrow({ where: { workspaceId: ctx.workspace.id } }),
     db.location.count({ where: { workspaceId: ctx.workspace.id, managed: true } }),
+    getCatalog(),
   ]);
-  const q = quote(sub.plan, Math.max(1, managed), sub.interval);
+  const q = quote(sub.plan, Math.max(1, managed), sub.interval, catalog);
   const money = (c: number) => formatMoney(toLocalMinor(c, sub.currency), sub.currency, locale);
 
   return (
@@ -36,7 +38,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
       </section>
       <h2 className="h2">{t("calculator")}</h2>
-      <BillingCalculator locations={managed} currency={sub.currency} />
+      <BillingCalculator locations={managed} currency={sub.currency} catalog={catalog} isAgency={ctx.workspace.isAgency} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { Logo } from "@/components/Logo";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { logoutAction } from "@/app/actions/auth";
+import { isPlatformAdmin } from "@/lib/auth/admin";
 
 const NAV: { href: string; key: string; perm?: Permission }[] = [
   { href: "/app", key: "dashboard" },
@@ -24,9 +25,10 @@ const NAV: { href: string; key: string; perm?: Permission }[] = [
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireCtx();
   const t = await getTranslations();
-  const [unread, sub] = await Promise.all([
+  const [unread, sub, me] = await Promise.all([
     db.notification.count({ where: { userId: ctx.user.id, workspaceId: ctx.workspace.id, readAt: null } }),
     db.subscription.findUnique({ where: { workspaceId: ctx.workspace.id } }),
+    db.user.findUnique({ where: { id: ctx.user.id }, select: { email: true, isPlatformAdmin: true } }),
   ]);
   const trialDays = sub?.status === "TRIALING" && sub.trialEndsAt ? Math.max(0, Math.ceil((sub.trialEndsAt.getTime() - Date.now()) / 86_400_000)) : null;
 
@@ -43,6 +45,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
           ))}
         </nav>
+        {isPlatformAdmin(me) && (
+          <Link href="/admin" className="mt-6 block rounded-md bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-700">OctaPlaces admin</Link>
+        )}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">

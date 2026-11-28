@@ -308,8 +308,8 @@
     "plan_GROWTH": "Growth",
     "plan_AGENCY": "Agency",
     "planDesc_SOLO": "One location, the essentials.",
-    "planDesc_GROWTH": "Growing multi-location businesses.",
-    "planDesc_AGENCY": "Agencies and large brands, volume pricing.",
+    "planDesc_GROWTH": "Multi-location businesses and brands, any size.",
+    "planDesc_AGENCY": "Agencies managing client profiles, volume pricing.",
     "feature": {
       "inbox": "Unified review inbox",
       "manual_reply": "Reply from the dashboard",
@@ -326,7 +326,10 @@
       "priority_support": "Priority support"
     },
     "activated": "Your {plan} plan is active.",
-    "minLocations": "Minimum {count} locations"
+    "minLocations": "Minimum {count} locations",
+    "audienceBusiness": "For businesses",
+    "audienceAgency": "For agencies",
+    "agencyOnly": "Agency accounts only"
   },
   "audit": {
     "title": "Activity log",

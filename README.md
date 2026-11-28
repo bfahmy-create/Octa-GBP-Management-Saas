@@ -55,3 +55,13 @@ reviews. Without `ANTHROPIC_API_KEY`, AI features use a built-in rule-based fall
 
 Copy `messages/en.json` to `messages/<code>.json`, translate, and add the code to `LOCALES` in
 `src/i18n/config.ts` (and to `RTL_LOCALES` if it is right-to-left). Missing keys fall back to English.
+
+## Owner admin panel
+
+Platform staff open `/admin` (anyone listed in `PLATFORM_ADMIN_EMAILS`, or made admin inside the panel):
+
+- **Pricing & trial:** edit each plan's prices, location limits and AI reply allowance, the yearly discount and the free trial. Saved in the database (`PlatformSetting`), applied right away to the pricing page, checkout and new trials.
+- **Clients:** search and filter every workspace, add a client (with an owner invite link), change plan, status, billed locations and dates, mark agencies, extend trials.
+- **Activity log:** every admin change.
+
+The Agency plan is only offered to workspaces marked as agencies.

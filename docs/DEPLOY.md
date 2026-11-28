@@ -32,6 +32,7 @@ Both have dashboards and connect directly to the GitHub repository, so every mer
 | `GOOGLE_CLIENT_SECRET` | from the downloaded OAuth client JSON |
 | `ANTHROPIC_API_KEY` | optional; without it the rule-based fallback is used |
 | `PAYMENT_PROVIDER` | `manual` |
+| `PLATFORM_ADMIN_EMAILS` | your own login email, so you can open `/admin` (pricing and all clients) |
 
 4. Click **Deploy**. Optionally load demo data once from your computer: `DATABASE_URL=... npm run db:seed`.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthlyCents, quote, recommendPlan } from "./plans";
+import { DEFAULT_CATALOG, availablePlans, monthlyCents, quote, recommendPlan } from "./plans";
 import { toLocalMinor, formatMoney } from "./currency";
 
 describe("pricing", () => {
@@ -21,13 +21,28 @@ describe("pricing", () => {
     expect(q.annualSavingsCentsUsd).toBe(24000);
   });
   it("flags quantities over the plan limit", () => {
-    expect(quote("GROWTH", 60).withinLimits).toBe(false);
+    expect(quote("SOLO", 2).withinLimits).toBe(false);
+    expect(quote("GROWTH", 60).withinLimits).toBe(true);
   });
-  it("recommends the cheapest plan", () => {
+  it("keeps the Agency plan for agencies", () => {
+    expect(availablePlans(false)).toEqual(["SOLO", "GROWTH"]);
+    expect(availablePlans(true)).toEqual(["SOLO", "GROWTH", "AGENCY"]);
+  });
+  it("recommends the cheapest plan the workspace may choose", () => {
     expect(recommendPlan(1)).toBe("SOLO");
     expect(recommendPlan(5)).toBe("GROWTH");
-    expect(recommendPlan(20)).toBe("AGENCY");
-    expect(recommendPlan(120)).toBe("AGENCY");
+    expect(recommendPlan(20)).toBe("GROWTH");
+    expect(recommendPlan(120)).toBe("GROWTH");
+    expect(recommendPlan(5, true)).toBe("GROWTH");
+    expect(recommendPlan(20, true)).toBe("AGENCY");
+  });
+  it("uses an edited catalog", () => {
+    const catalog = structuredClone(DEFAULT_CATALOG);
+    catalog.plans.GROWTH.bands = [{ upTo: null, unitCents: 1500 }];
+    catalog.annualMonthsCharged = 11;
+    expect(monthlyCents("GROWTH", 10, catalog)).toBe(15000);
+    expect(quote("GROWTH", 10, "YEAR", catalog).periodCentsUsd).toBe(165000);
+    expect(monthlyCents("GROWTH", 10)).toBe(12000);
   });
   it("converts to local price points", () => {
     expect(toLocalMinor(1200, "USD")).toBe(1200);

@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { PLANS, quote, recommendPlan, type Interval, type PlanCode } from "@/lib/billing/plans";
+import { availablePlans, quote, recommendPlan, type Interval, type PlanCode, type PricingCatalog } from "@/lib/billing/plans";
 import { CURRENCIES, formatMoney, toLocalMinor } from "@/lib/billing/currency";
 
 export function PriceCalculator({
@@ -10,7 +10,12 @@ export function PriceCalculator({
   initialCurrency = "USD",
   onChoose,
   ctaHref = "/signup",
+  catalog,
+  isAgency,
 }: {
+  catalog: PricingCatalog;
+  /** Known for a signed-in workspace; undefined on the public pricing page, which shows a toggle. */
+  isAgency?: boolean;
   initialLocations?: number;
   initialCurrency?: string;
   onChoose?: (plan: PlanCode, interval: Interval, locations: number, currency: string) => void;
@@ -22,11 +27,23 @@ export function PriceCalculator({
   const [locations, setLocations] = useState(initialLocations);
   const [interval, setInterval] = useState<Interval>("MONTH");
   const [currency, setCurrency] = useState(initialCurrency);
-  const recommended = useMemo(() => recommendPlan(locations), [locations]);
+  const [agencyView, setAgencyView] = useState(isAgency ?? false);
+  const agency = isAgency ?? agencyView;
+  const plans = availablePlans(agency, catalog);
+  const recommended = useMemo(() => recommendPlan(locations, agency, catalog), [locations, agency, catalog]);
   const money = (usdCents: number) => formatMoney(toLocalMinor(usdCents, currency), currency, locale);
 
   return (
     <div className="space-y-6">
+      {isAgency === undefined && (
+        <div className="flex w-fit rounded-lg border border-slate-300 p-1 text-sm">
+          {[false, true].map((a) => (
+            <button key={String(a)} type="button" onClick={() => setAgencyView(a)} className={`rounded-md px-3 py-1.5 ${agencyView === a ? "bg-indigo-600 text-white" : "text-slate-600"}`}>
+              {a ? t("audienceAgency") : t("audienceBusiness")}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="card flex flex-wrap items-end gap-6">
         <div className="min-w-60 flex-1">
           <label className="label" htmlFor="locs">{t("howMany")}: <b>{locations}</b></label>
@@ -45,16 +62,17 @@ export function PriceCalculator({
         </select>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {(Object.keys(PLANS) as PlanCode[]).map((code) => {
-          const plan = PLANS[code];
-          const q = quote(code, locations, interval);
+      <div className={`grid gap-4 ${plans.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {plans.map((code) => {
+          const plan = catalog.plans[code];
+          const q = quote(code, locations, interval, catalog);
           const isRec = code === recommended;
           return (
             <div key={code} className={`card relative flex flex-col ${isRec ? "border-indigo-500 ring-2 ring-indigo-100" : ""} ${!q.withinLimits ? "opacity-60" : ""}`}>
               {isRec && <span className="badge absolute -top-3 start-4 bg-indigo-600 text-white">{t("recommended")}</span>}
               <h3 className="h2">{t(`plan_${code}`)}</h3>
               <p className="muted">{t(`planDesc_${code}`)}</p>
+              {plan.agencyOnly && <p className="badge mt-1 w-fit bg-amber-50 text-amber-800">{t("agencyOnly")}</p>}
               <p className="mt-4 text-3xl font-bold">{money(q.monthlyCentsUsd)}<span className="text-base font-normal text-slate-500">{tc("perMonth")}</span></p>
               <p className="muted">{t("perLoc", { price: money(q.effectivePerLocationCentsUsd) })}</p>
               {interval === "YEAR" && (
