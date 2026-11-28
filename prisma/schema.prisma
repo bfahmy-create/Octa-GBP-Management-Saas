@@ -1,0 +1,438 @@
+// Octa data model. Every tenant-owned row carries workspaceId so queries can be scoped.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER // billing + everything
+  ADMIN // everything except billing/ownership
+  MANAGER // manage profiles, posts, replies, keywords for allowed locations
+  RESPONDER // reply to reviews/messages for allowed locations
+  VIEWER // read-only
+}
+
+enum PlanCode {
+  SOLO
+  GROWTH
+  AGENCY
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+enum ReplyMode {
+  OFF // humans reply manually
+  AI_WRITE // AI writes a tailored reply
+  AI_CLASSIFY_PRESET // AI classifies, then uses the preset reply of that category
+}
+
+enum ReplyStatus {
+  NONE
+  DRAFT // waiting for approval
+  SCHEDULED
+  SENT
+  FAILED
+}
+
+enum PostType {
+  PHOTO
+  UPDATE
+  OFFER
+  EVENT
+}
+
+enum PublishStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHING
+  PUBLISHED
+  PARTIAL
+  FAILED
+}
+
+enum TargetStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+enum Channel {
+  GOOGLE_REVIEW
+  WHATSAPP
+  WEB_CHAT
+  EMAIL
+}
+
+enum KeywordSource {
+  AI
+  MANUAL
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  WHATSAPP
+  SLACK
+}
+
+enum DigestMode {
+  INSTANT
+  HOURLY
+  DAILY
+  OFF
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  locale       String       @default("en")
+  timeZone     String       @default("UTC")
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+}
+
+model Workspace {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  currency     String   @default("USD")
+  defaultLocale String  @default("en")
+  timeZone     String   @default("UTC")
+  isAgency     Boolean  @default(false)
+  demoMode     Boolean  @default(true) // sample data until Google API access is approved
+  createdAt    DateTime @default(now())
+
+  memberships        Membership[]
+  invites            Invite[]
+  googleConnections  GoogleConnection[]
+  locations          Location[]
+  locationGroups     LocationGroup[]
+  conversations      Conversation[]
+  replyTemplates     ReplyTemplate[]
+  autoReplyRules     AutoReplyRule[]
+  posts              Post[]
+  mediaAssets        MediaAsset[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  subscription       Subscription?
+}
+
+model Membership {
+  id                String   @id @default(cuid())
+  userId            String
+  workspaceId       String
+  role              Role
+  allLocations      Boolean  @default(true) // false => restricted to allowedLocations
+  createdAt         DateTime @default(now())
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  allowedLocations  MembershipLocation[]
+  notificationPrefs NotificationPreference[]
+
+  @@unique([userId, workspaceId])
+}
+
+model MembershipLocation {
+  membershipId String
+  locationId   String
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  location     Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([membershipId, locationId])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  workspaceId String
+  email       String
+  role        Role
+  token       String    @unique
+  locationIds String[]
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model GoogleConnection {
+  id                 String    @id @default(cuid())
+  workspaceId        String
+  googleEmail        String
+  googleSubject      String
+  encryptedRefreshToken String
+  scopes             String
+  status             String    @default("active") // active | revoked | error
+  lastSyncedAt       DateTime?
+  createdAt          DateTime  @default(now())
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  locations          Location[]
+
+  @@unique([workspaceId, googleSubject])
+}
+
+model LocationGroup {
+  id          String     @id @default(cuid())
+  workspaceId String
+  name        String
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  locations   Location[]
+}
+
+model Location {
+  id                 String   @id @default(cuid())
+  workspaceId        String
+  connectionId       String?
+  groupId            String?
+  googleAccountName  String?  // accounts/123
+  googleLocationName String?  // locations/456
+  title              String
+  primaryCategory    String?
+  additionalCategories String[]
+  address            String?
+  city               String?
+  country            String?  // ISO 3166-1 alpha-2
+  phone              String?
+  websiteUrl         String?
+  description        String?
+  timeZone           String   @default("UTC")
+  languageCode       String   @default("en")
+  managed            Boolean  @default(true) // counted for billing
+  verified           Boolean  @default(true)
+  // Profile completeness snapshot used for scoring
+  hasHours           Boolean  @default(false)
+  hasSpecialHours    Boolean  @default(false)
+  attributesCount    Int      @default(0)
+  servicesCount      Int      @default(0)
+  productsCount      Int      @default(0)
+  photoCount         Int      @default(0)
+  lastPhotoAt        DateTime?
+  lastPostAt         DateTime?
+  averageRating      Float?
+  reviewCount        Int      @default(0)
+  replyRate          Float?   // 0..1
+  medianReplyHours   Float?
+  keywordMode        KeywordSource @default(AI)
+  createdAt          DateTime @default(now())
+
+  workspace          Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connection         GoogleConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  group              LocationGroup?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  memberAccess       MembershipLocation[]
+  conversations      Conversation[]
+  postTargets        PostTarget[]
+  keywords           Keyword[]
+  scoreSnapshots     ScoreSnapshot[]
+  guardianEvents     GuardianEvent[]
+
+  @@unique([workspaceId, googleLocationName])
+  @@index([workspaceId])
+}
+
+// A review or an inbound message thread from any channel.
+model Conversation {
+  id            String      @id @default(cuid())
+  workspaceId   String
+  locationId    String
+  channel       Channel
+  externalId    String      // Google review name, WhatsApp thread id, ...
+  authorName    String
+  rating        Int?        // 1..5 for reviews
+  body          String
+  language      String?
+  category      String?     // set by AI classification
+  sentiment     String?     // positive | neutral | negative
+  receivedAt    DateTime
+  replyBody     String?
+  replyStatus   ReplyStatus @default(NONE)
+  repliedAt     DateTime?
+  repliedById   String?     // user id, null when AI auto-sent
+  aiGenerated   Boolean     @default(false)
+  assignedToId  String?
+  createdAt     DateTime    @default(now())
+  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  location      Location    @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, channel, externalId])
+  @@index([workspaceId, replyStatus])
+}
+
+// Preset reply per category (e.g. "complaint_service"), with {name} and {business} placeholders.
+model ReplyTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  category    String
+  language    String    @default("en")
+  body        String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, category, language])
+}
+
+model AutoReplyRule {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  channel       Channel   @default(GOOGLE_REVIEW)
+  mode          ReplyMode @default(OFF)
+  minRating     Int       @default(1)
+  maxRating     Int       @default(5)
+  categories    String[]  // empty = all categories
+  requireApproval Boolean @default(true) // true => saved as DRAFT for a human
+  delayMinutes  Int       @default(30)
+  enabled       Boolean   @default(true)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model MediaAsset {
+  id          String    @id @default(cuid())
+  workspaceId String
+  url         String
+  mimeType    String
+  width       Int?
+  height      Int?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model Post {
+  id           String        @id @default(cuid())
+  workspaceId  String
+  type         PostType
+  summary      String?
+  mediaUrls    String[]
+  photoCategory String?      // COVER, EXTERIOR, INTERIOR, PRODUCT, TEAM, ...
+  ctaType      String?       // BOOK, ORDER, LEARN_MORE, CALL ...
+  ctaUrl       String?
+  scheduledFor DateTime?     // wall-clock time, applied in each location's own time zone
+  scheduleLocal String?      // "2026-12-01T10:00" as entered
+  status       PublishStatus @default(DRAFT)
+  createdById  String
+  createdAt    DateTime      @default(now())
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  targets      PostTarget[]
+}
+
+model PostTarget {
+  id          String       @id @default(cuid())
+  postId      String
+  locationId  String
+  status      TargetStatus @default(PENDING)
+  publishAt   DateTime?    // UTC instant computed from location time zone
+  externalId  String?
+  error       String?
+  post        Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  location    Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, locationId])
+}
+
+model Keyword {
+  id          String        @id @default(cuid())
+  locationId  String
+  term        String
+  source      KeywordSource
+  language    String        @default("en")
+  priority    Int           @default(0)
+  createdAt   DateTime      @default(now())
+  location    Location      @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, term])
+}
+
+model ScoreSnapshot {
+  id         String   @id @default(cuid())
+  locationId String
+  score      Int
+  breakdown  Json
+  createdAt  DateTime @default(now())
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+}
+
+// Profile Guardian: unwanted edits, suspensions, lost verification.
+model GuardianEvent {
+  id         String    @id @default(cuid())
+  locationId String
+  kind       String    // GOOGLE_UPDATE | SUSPENDED | UNVERIFIED | FIELD_CHANGED
+  field      String?
+  oldValue   String?
+  newValue   String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  location   Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+}
+
+model NotificationPreference {
+  id           String              @id @default(cuid())
+  membershipId String
+  event        String              // NEW_REVIEW, NEGATIVE_REVIEW, NEW_MESSAGE, GUARDIAN_ALERT, POST_FAILED, WEEKLY_REPORT, TRIAL_ENDING
+  channel      NotificationChannel
+  mode         DigestMode          @default(INSTANT)
+  quietStart   String?             // "22:00" in the user's time zone
+  quietEnd     String?             // "07:00"
+  membership   Membership          @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, event, channel])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  event       String
+  title       String
+  body        String
+  link        String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  actorId     String?   // null => system / AI
+  actorType   String    @default("user") // user | ai | system
+  action      String
+  entity      String
+  entityId    String?
+  before      Json?
+  after       Json?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  workspaceId      String             @unique
+  plan             PlanCode           @default(GROWTH)
+  status           SubscriptionStatus @default(TRIALING)
+  interval         BillingInterval    @default(MONTH)
+  currency         String             @default("USD")
+  locationQuantity Int                @default(1)
+  trialEndsAt      DateTime?
+  currentPeriodEnd DateTime?
+  provider         String             @default("manual")
+  providerCustomerId String?
+  providerSubscriptionId String?
+  workspace        Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
