@@ -3,13 +3,14 @@ import { requirePermission } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { CATEGORIES } from "@/lib/ai/categories";
 import { LOCALES, LOCALE_NAMES } from "@/i18n/config";
-import { deleteRule, saveRule, saveTemplate } from "@/app/actions/app";
+import { deleteRule, saveRule, saveTemplate, setAutoSendConsent } from "@/app/actions/app";
 
 const MODES = ["OFF", "AI_WRITE", "AI_CLASSIFY_PRESET"] as const;
 
 export default async function AutoReplyPage() {
   const ctx = await requirePermission("autoreply.manage");
   const t = await getTranslations();
+  const ws = await db.workspace.findUniqueOrThrow({ where: { id: ctx.workspace.id }, select: { autoSendConsentAt: true } });
   const [rules, templates] = await Promise.all([
     db.autoReplyRule.findMany({ where: { workspaceId: ctx.workspace.id }, orderBy: { maxRating: "desc" } }),
     db.replyTemplate.findMany({ where: { workspaceId: ctx.workspace.id }, orderBy: [{ category: "asc" }, { language: "asc" }] }),
@@ -46,7 +47,10 @@ export default async function AutoReplyPage() {
         </div>
       </details>
       <div className="flex flex-wrap items-center gap-4 text-sm">
-        <label className="flex items-center gap-2"><input type="checkbox" name="requireApproval" defaultChecked={r?.requireApproval ?? true} /> {t("autoReply.approval")}</label>
+        <label className="flex items-center gap-2" title={ws.autoSendConsentAt ? undefined : t("autoReply.consentNeeded")}>
+          <input type="checkbox" name="requireApproval" defaultChecked={!ws.autoSendConsentAt || (r?.requireApproval ?? true)} disabled={!ws.autoSendConsentAt} /> {t("autoReply.approval")}
+          {!ws.autoSendConsentAt && <input type="hidden" name="requireApproval" value="on" />}
+        </label>
         <label className="flex items-center gap-2"><input type="checkbox" name="enabled" defaultChecked={r?.enabled ?? true} /> {t("autoReply.enabled")}</label>
         <button className="btn-primary ms-auto">{r ? t("common.save") : t("autoReply.addRule")}</button>
       </div>
@@ -58,6 +62,15 @@ export default async function AutoReplyPage() {
       <h1 className="h1">{t("autoReply.title")}</h1>
       <p className="text-slate-600">{t("autoReply.intro")}</p>
       <p className="rounded-md bg-sky-50 p-2 text-sm text-sky-800">{t("autoReply.safety")}</p>
+      <form action={setAutoSendConsent} className="card space-y-2">
+        <h2 className="h2">{t("autoReply.consentTitle")}</h2>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="consent" defaultChecked={Boolean(ws.autoSendConsentAt)} className="mt-1" />
+          <span>{t("autoReply.consentText")}</span>
+        </label>
+        <p className="muted text-xs">{ws.autoSendConsentAt ? t("autoReply.consentGiven", { date: ws.autoSendConsentAt.toISOString().slice(0, 10) }) : t("autoReply.consentNeeded")}</p>
+        <button className="btn-secondary">{t("common.save")}</button>
+      </form>
       <div className="space-y-3">
         {rules.map((r) => (
           <div key={r.id}>

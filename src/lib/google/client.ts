@@ -6,6 +6,7 @@
 
 import { decrypt } from "@/lib/crypto";
 import { refreshAccessToken } from "./oauth";
+import { WEEKDAYS, type Category, type HoursPeriod, type MoreHours, type PostalAddress, type Price, type ProfileDetails, type ServiceArea, type ServiceItem, type SpecialHours, type Weekday } from "./types";
 
 export interface GbpAccount {
   name: string; // accounts/123
@@ -34,24 +35,12 @@ export interface GbpLocation {
   openStatus?: string;
   regularHours?: HoursPeriod[];
   specialHours?: SpecialHours[];
+  /** The full editable profile (categories with ids, address, service area, extra hours, services...). */
+  details?: ProfileDetails;
 }
 
-/** Weekly opening hours in the location's local time. Days without a period are closed. */
-export interface HoursPeriod {
-  day: Weekday;
-  open: string; // "09:00"
-  close: string; // "17:00" ("24:00" = midnight)
-}
-export type Weekday = "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
-export const WEEKDAYS: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
-
-/** A holiday or one-off change. closed=true means closed all day. */
-export interface SpecialHours {
-  date: string; // "2026-12-25"
-  closed: boolean;
-  open?: string;
-  close?: string;
-}
+export { WEEKDAYS } from "./types";
+export type { HoursPeriod, Weekday, SpecialHours } from "./types";
 
 /** Every daily metric the Business Profile Performance API offers. */
 export const DAILY_METRICS = [
@@ -84,12 +73,24 @@ export interface SearchKeywordCount {
 
 /** Fields OctaPlaces can edit on Google. Only the provided keys are changed. */
 export interface LocationPatch {
+  title?: string;
+  storeCode?: string;
+  labels?: string[];
+  /** Primary and additional categories are written together. */
+  categories?: { primary: Category; additional: Category[] };
+  address?: PostalAddress | null; // null removes the storefront address (service-area business)
+  serviceArea?: ServiceArea | null;
+  openingDate?: string | null;
   description?: string;
+  /** Primary and additional phones are written together. */
   phone?: string;
+  additionalPhones?: string[];
   websiteUrl?: string;
   regularHours?: HoursPeriod[];
   specialHours?: SpecialHours[];
-  openStatus?: "OPEN" | "CLOSED_TEMPORARILY";
+  moreHours?: MoreHours[];
+  serviceItems?: ServiceItem[];
+  openStatus?: "OPEN" | "CLOSED_TEMPORARILY" | "CLOSED_PERMANENTLY";
 }
 
 export interface GbpReview {
@@ -127,9 +128,7 @@ export interface GbpClient {
   fetchDailyMetrics(location: string, start: string, end: string): Promise<DailyMetricValue[]>;
   /** Search terms that showed the profile during one calendar month. */
   fetchSearchKeywords(location: string, year: number, month: number): Promise<SearchKeywordCount[]>;
-  updateLocation(location: string, patch: LocationPatch): Promise<void>;
-  /** Booking link shown on the profile (Place Actions API, type APPOINTMENT). */
-  setBookingLink(location: string, uri: string): Promise<void>;
+  updateLocation(location: string, patch: LocationPatch, languageCode?: string): Promise<void>;
 }
 
 // --- conversions between Google's shapes and ours ---------------------------------------
@@ -173,6 +172,111 @@ export function specialToGoogle(list: SpecialHours[]) {
   };
 }
 
+export function moneyFromGoogle(m: any): Price | undefined {
+  if (!m?.currencyCode) return undefined;
+  return { currency: m.currencyCode, amount: Number(m.units ?? 0) + Number(m.nanos ?? 0) / 1e9 };
+}
+export function moneyToGoogle(p: Price) {
+  const units = Math.trunc(p.amount);
+  return { currencyCode: p.currency, units: String(units), nanos: Math.round((p.amount - units) * 1e9) };
+}
+const cat = (c: any): Category | undefined => (c?.name ? { id: c.name, name: c.displayName ?? c.name } : undefined);
+
+export function addressFromGoogle(a: any): PostalAddress | undefined {
+  if (!a?.regionCode) return undefined;
+  return { regionCode: a.regionCode, postalCode: a.postalCode, administrativeArea: a.administrativeArea, locality: a.locality, sublocality: a.sublocality, addressLines: a.addressLines ?? [] };
+}
+export function serviceAreaFromGoogle(a: any): ServiceArea | undefined {
+  if (!a?.businessType) return undefined;
+  return { businessType: a.businessType, places: (a.places?.placeInfos ?? []).map((p: any) => ({ placeName: p.placeName, placeId: p.placeId })) };
+}
+export function serviceItemsFromGoogle(items: any[] | undefined): ServiceItem[] {
+  return (items ?? []).map((i: any) =>
+    i.structuredServiceItem
+      ? { serviceTypeId: i.structuredServiceItem.serviceTypeId, name: i.structuredServiceItem.serviceTypeId, description: i.structuredServiceItem.description, price: moneyFromGoogle(i.price) }
+      : { categoryId: i.freeFormServiceItem?.category, name: i.freeFormServiceItem?.label?.displayName ?? "", description: i.freeFormServiceItem?.label?.description, price: moneyFromGoogle(i.price) },
+  );
+}
+export function serviceItemsToGoogle(items: ServiceItem[], languageCode: string) {
+  return items.map((i) => ({
+    ...(i.serviceTypeId
+      ? { structuredServiceItem: { serviceTypeId: i.serviceTypeId, ...(i.description ? { description: i.description } : {}) } }
+      : { freeFormServiceItem: { category: i.categoryId, label: { displayName: i.name, ...(i.description ? { description: i.description } : {}), languageCode } } }),
+    ...(i.price ? { price: moneyToGoogle(i.price) } : {}),
+  }));
+}
+const openingDateFromGoogle = (d: any) => (d?.year && d?.month ? `${d.year}-${String(d.month).padStart(2, "0")}${d.day ? `-${String(d.day).padStart(2, "0")}` : ""}` : undefined);
+const openingDateToGoogle = (s: string) => {
+  const [year, month, day] = s.split("-").map(Number);
+  return { year, month, ...(day ? { day } : {}) };
+};
+
+export function detailsFromGoogle(l: any): ProfileDetails {
+  return {
+    title: l.title,
+    storeCode: l.storeCode,
+    labels: l.labels ?? [],
+    primaryCategory: cat(l.categories?.primaryCategory),
+    additionalCategories: (l.categories?.additionalCategories ?? []).map(cat).filter(Boolean) as Category[],
+    address: addressFromGoogle(l.storefrontAddress),
+    serviceArea: serviceAreaFromGoogle(l.serviceArea),
+    openingDate: openingDateFromGoogle(l.openInfo?.openingDate),
+    phone: l.phoneNumbers?.primaryPhone,
+    additionalPhones: l.phoneNumbers?.additionalPhones ?? [],
+    websiteUrl: l.websiteUri,
+    description: l.profile?.description,
+    moreHours: (l.moreHours ?? []).map((m: any) => ({ typeId: m.hoursTypeId, periods: hoursFromGoogle(m) })),
+    serviceItems: serviceItemsFromGoogle(l.serviceItems),
+    canHaveFoodMenus: Boolean(l.metadata?.canHaveFoodMenus),
+  };
+}
+
+/** Builds the locations.patch body and updateMask. Only keys present in the patch are touched. */
+export function patchToGoogle(patch: LocationPatch, languageCode = "en"): { body: Record<string, any>; mask: string[] } {
+  const body: Record<string, any> = {};
+  const mask: string[] = [];
+  if (patch.title !== undefined) { body.title = patch.title; mask.push("title"); }
+  if (patch.storeCode !== undefined) { body.storeCode = patch.storeCode; mask.push("storeCode"); }
+  if (patch.labels !== undefined) { body.labels = patch.labels; mask.push("labels"); }
+  if (patch.categories !== undefined) {
+    body.categories = {
+      primaryCategory: { name: patch.categories.primary.id },
+      additionalCategories: patch.categories.additional.map((c) => ({ name: c.id })),
+    };
+    mask.push("categories");
+  }
+  if (patch.address !== undefined) { if (patch.address) body.storefrontAddress = patch.address; mask.push("storefrontAddress"); }
+  if (patch.serviceArea !== undefined) {
+    if (patch.serviceArea) {
+      body.serviceArea = {
+        businessType: patch.serviceArea.businessType,
+        ...(patch.serviceArea.places.length ? { places: { placeInfos: patch.serviceArea.places } } : {}),
+      };
+    }
+    mask.push("serviceArea");
+  }
+  if (patch.description !== undefined) { body.profile = { description: patch.description }; mask.push("profile.description"); }
+  if (patch.phone !== undefined || patch.additionalPhones !== undefined) {
+    body.phoneNumbers = { primaryPhone: patch.phone ?? "", additionalPhones: patch.additionalPhones ?? [] };
+    if (patch.phone !== undefined) mask.push("phoneNumbers.primaryPhone");
+    if (patch.additionalPhones !== undefined) mask.push("phoneNumbers.additionalPhones");
+  }
+  if (patch.websiteUrl !== undefined) { body.websiteUri = patch.websiteUrl; mask.push("websiteUri"); }
+  if (patch.regularHours !== undefined) { body.regularHours = hoursToGoogle(patch.regularHours); mask.push("regularHours"); }
+  if (patch.specialHours !== undefined) { body.specialHours = specialToGoogle(patch.specialHours); mask.push("specialHours"); }
+  if (patch.moreHours !== undefined) { body.moreHours = patch.moreHours.map((m) => ({ hoursTypeId: m.typeId, ...hoursToGoogle(m.periods) })); mask.push("moreHours"); }
+  if (patch.serviceItems !== undefined) { body.serviceItems = serviceItemsToGoogle(patch.serviceItems, languageCode); mask.push("serviceItems"); }
+  if (patch.openStatus !== undefined || patch.openingDate !== undefined) {
+    body.openInfo = {
+      ...(patch.openStatus !== undefined ? { status: patch.openStatus } : {}),
+      ...(patch.openingDate ? { openingDate: openingDateToGoogle(patch.openingDate) } : {}),
+    };
+    if (patch.openStatus !== undefined) mask.push("openInfo.status");
+    if (patch.openingDate !== undefined) mask.push("openInfo.openingDate");
+  }
+  return { body, mask };
+}
+
 const STAR: Record<string, number> = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 
 export class LiveGbpClient implements GbpClient {
@@ -187,6 +291,11 @@ export class LiveGbpClient implements GbpClient {
     this.accessToken = t.access_token;
     this.expiresAt = Date.now() + t.expires_in * 1000;
     return this.accessToken;
+  }
+
+  /** Authenticated call to any Business Profile API endpoint. */
+  request<T>(url: string, init: RequestInit = {}): Promise<T> {
+    return this.call<T>(url, init);
   }
 
   private async call<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -212,7 +321,7 @@ export class LiveGbpClient implements GbpClient {
   }
 
   async listLocations(account: string): Promise<GbpLocation[]> {
-    const readMask = "name,title,categories,storefrontAddress,phoneNumbers,websiteUri,profile,regularHours,specialHours,metadata,openInfo";
+    const readMask = "name,title,storeCode,labels,languageCode,categories,storefrontAddress,serviceArea,phoneNumbers,websiteUri,profile,regularHours,specialHours,moreHours,serviceItems,metadata,openInfo";
     const out: GbpLocation[] = [];
     let pageToken = "";
     do {
@@ -241,6 +350,7 @@ export class LiveGbpClient implements GbpClient {
           openStatus: l.openInfo?.status,
           regularHours: hoursFromGoogle(l.regularHours),
           specialHours: specialFromGoogle(l.specialHours),
+          details: detailsFromGoogle(l),
         });
       }
       pageToken = r.nextPageToken ?? "";
@@ -348,31 +458,13 @@ export class LiveGbpClient implements GbpClient {
     return out;
   }
 
-  async updateLocation(location: string, patch: LocationPatch): Promise<void> {
-    const body: Record<string, unknown> = {};
-    const mask: string[] = [];
-    if (patch.description !== undefined) { body.profile = { description: patch.description }; mask.push("profile.description"); }
-    if (patch.phone !== undefined) { body.phoneNumbers = { primaryPhone: patch.phone }; mask.push("phoneNumbers.primaryPhone"); }
-    if (patch.websiteUrl !== undefined) { body.websiteUri = patch.websiteUrl; mask.push("websiteUri"); }
-    if (patch.regularHours !== undefined) { body.regularHours = hoursToGoogle(patch.regularHours); mask.push("regularHours"); }
-    if (patch.specialHours !== undefined) { body.specialHours = specialToGoogle(patch.specialHours); mask.push("specialHours"); }
-    if (patch.openStatus !== undefined) { body.openInfo = { status: patch.openStatus }; mask.push("openInfo.status"); }
+  async updateLocation(location: string, patch: LocationPatch, languageCode = "en"): Promise<void> {
+    const { body, mask } = patchToGoogle(patch, languageCode);
     if (!mask.length) return;
     await this.call(`https://mybusinessbusinessinformation.googleapis.com/v1/${location}?updateMask=${mask.join(",")}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     });
-  }
-
-  async setBookingLink(location: string, uri: string): Promise<void> {
-    const base = `https://mybusinessplaceactions.googleapis.com/v1/${location}/placeActionLinks`;
-    const r = await this.call<{ placeActionLinks?: any[] }>(`${base}?filter=${encodeURIComponent('placeActionType=APPOINTMENT')}`);
-    const existing = (r.placeActionLinks ?? []).find((l) => l.isEditable && l.placeActionType === "APPOINTMENT");
-    if (existing) {
-      await this.call(`https://mybusinessplaceactions.googleapis.com/v1/${existing.name}?updateMask=uri`, { method: "PATCH", body: JSON.stringify({ uri }) });
-    } else {
-      await this.call(base, { method: "POST", body: JSON.stringify({ uri, placeActionType: "APPOINTMENT" }) });
-    }
   }
 }
 
@@ -406,7 +498,6 @@ export class DemoGbpClient implements GbpClient {
     return demoSearchKeywords(location, year, month);
   }
   async updateLocation(): Promise<void> {}
-  async setBookingLink(): Promise<void> {}
 }
 
 // --- deterministic demo performance data -------------------------------------------------
@@ -452,7 +543,11 @@ export function demoSearchKeywords(location: string, year: number, month: number
   const tag = `${year}-${month}`;
   const size = 0.5 + hash(location) * 1.2;
   const branch = DEMO_LOCATIONS.find((l) => l.name === location);
-  const terms = [...DEMO_TERMS, ...(branch ? [`bloom dental ${branch.city?.toLowerCase()}`, `dentist ${branch.city?.toLowerCase()}`, `best dentist in ${branch.city?.toLowerCase()}`] : [])];
+  const cafe = branch?.primaryCategory === "Cafe";
+  const city = branch?.city?.toLowerCase();
+  const terms = cafe
+    ? ["cafe near me", "breakfast dubai marina", "coffee shop", "specialty coffee", "brunch", "lebanese breakfast", "manakish", "كافيه", "فطور", "olive and thyme", `cafe ${city}`]
+    : [...DEMO_TERMS, ...(branch ? [`bloom dental ${city}`, `dentist ${city}`, `best dentist in ${city}`] : [])];
   return terms
     .map((keyword, i) => {
       const v = Math.round((420 / (i + 1.5)) * size * (0.75 + hash(`${location}|${tag}|${keyword}`) * 0.5));
@@ -473,13 +568,43 @@ const DEMO_LOCATIONS: GbpLocation[] = ([
   { name: "locations/1002", title: "Bloom Dental Clinic - Marina", primaryCategory: "Dentist", additionalCategories: [], address: "Marina Walk", city: "Dubai", country: "AE", phone: "+971 4 000 0002", hasHours: true, hasSpecialHours: false, verified: true, hasGoogleUpdates: true },
   { name: "locations/1003", title: "Bloom Dental Clinic - Riyadh", primaryCategory: "Dentist", additionalCategories: ["Orthodontist", "Dental implants periodontist"], address: "King Fahd Rd", city: "Riyadh", country: "SA", phone: "+966 11 000 0003", websiteUrl: "https://example.com/riyadh", description: "عيادة أسنان متكاملة في الرياض: تقويم، زراعة، وتجميل الأسنان. نخدم العائلات منذ ٢٠١٥ بأحدث التقنيات وفريق متخصص.", hasHours: true, hasSpecialHours: true, verified: true, hasGoogleUpdates: false },
   { name: "locations/1004", title: "Bloom Dental Clinic - New Cairo", primaryCategory: "Dentist", additionalCategories: [], address: "90th Street", city: "Cairo", country: "EG", hasHours: false, hasSpecialHours: false, verified: false, hasGoogleUpdates: false },
+  { name: "locations/1006", title: "Olive & Thyme Café - Marina", primaryCategory: "Cafe", additionalCategories: ["Breakfast restaurant"], address: "Dubai Marina Mall, Level 1", city: "Dubai", country: "AE", phone: "+971 4 000 0006", websiteUrl: "https://example.com/cafe", description: "All-day breakfast, specialty coffee and fresh Lebanese bakes by the Marina.", hasHours: true, hasSpecialHours: false, verified: true, hasGoogleUpdates: false },
   { name: "locations/1005", title: "Bloom Dental Clinic - London", primaryCategory: "Dentist", additionalCategories: ["Emergency dental service"], address: "221 Baker St", city: "London", country: "GB", phone: "+44 20 0000 0005", websiteUrl: "https://example.com/london", description: "Private dental practice in Marylebone offering check-ups, hygiene, whitening and Invisalign.", hasHours: true, hasSpecialHours: false, verified: true, hasGoogleUpdates: false },
 ] as GbpLocation[]).map((l) => ({
   ...demoMeta(l.name.split("/")[1]),
   ...l,
   regularHours: l.hasHours ? DEMO_HOURS : [],
   specialHours: l.hasSpecialHours ? [{ date: "2026-12-02", closed: true }] : [],
+  details: demoDetails(l),
 }));
+
+function catId(name: string) {
+  return `categories/gcid:${name.toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, "")}`;
+}
+function demoDetails(l: GbpLocation): ProfileDetails {
+  const id = l.name.split("/")[1];
+  const cafe = l.primaryCategory === "Cafe";
+  return {
+    title: l.title,
+    storeCode: `${cafe ? "OT" : "BLM"}-${id}`,
+    labels: [],
+    primaryCategory: l.primaryCategory ? { id: catId(l.primaryCategory), name: l.primaryCategory } : undefined,
+    additionalCategories: l.additionalCategories.map((n) => ({ id: catId(n), name: n })),
+    address: l.country ? { regionCode: l.country, locality: l.city, addressLines: l.address ? [l.address] : [] } : undefined,
+    serviceArea: id === "1003" ? { businessType: "CUSTOMER_AND_BUSINESS_LOCATION", places: [{ placeName: "Riyadh, Saudi Arabia", placeId: "ChIJmZNIDYkDLz4R1Z_nmBxNl7o" }] } : undefined,
+    openingDate: id === "1001" ? "2015-03" : undefined,
+    phone: l.phone,
+    additionalPhones: [],
+    websiteUrl: l.websiteUrl,
+    description: l.description,
+    moreHours: cafe ? [{ typeId: "DELIVERY", periods: DEMO_HOURS.map((p) => ({ ...p, open: "10:00", close: "22:00" })) }] : [],
+    serviceItems: cafe ? [] : [
+      { serviceTypeId: "job_type_id:dental_cleaning", name: "Dental cleaning", price: { currency: l.country === "GB" ? "GBP" : l.country === "SA" ? "SAR" : l.country === "EG" ? "EGP" : "AED", amount: l.country === "GB" ? 95 : 350 } },
+      { serviceTypeId: "job_type_id:teeth_whitening", name: "Teeth whitening" },
+    ],
+    canHaveFoodMenus: cafe,
+  };
+}
 
 const now = Date.UTC(2026, 10, 28);
 const h = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
